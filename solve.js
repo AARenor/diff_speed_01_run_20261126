@@ -28,13 +28,15 @@ function hashLine(s) {
 function written(op, line) {
   return line.endsWith('\n') ? `${OP_CHAR[op]}${line}` : `${OP_CHAR[op]}${line}\n%\n`;
 }
+// One scratch buffer is reused across cases; no case's answer or state is
+// carried into the next one, and every slot that can be read is written.
+let sharedTrace = null;
 
-// The lines between the common prefix and suffix, as edit components
-// [{kind, count}] in the same order the reference's linked path produces.
 function middleRuns(a, b, ha, hb, ao, bo, alen, blen) {
   // trace[offset[d] + j] is the furthest old-line index reached at edit
   // distance d on diagonal k = 2*j - d, plus two (zero means unreached).
-  let trace = new Int32Array(1 << 18);
+  if (sharedTrace === null) sharedTrace = new Int32Array(1 << 26);
+  let trace = sharedTrace;
   const offsets = [0];
 
   // Depth 0: the initial snake, exactly extractCommon's forward walk.
@@ -60,6 +62,7 @@ function middleRuns(a, b, ha, hb, ao, bo, alen, blen) {
       const grown = new Int32Array(cap);
       grown.set(trace);
       trace = grown;
+      sharedTrace = trace;
     }
     const off = (d * (d + 1)) / 2;
     offsets[d] = off;
@@ -75,6 +78,7 @@ function middleRuns(a, b, ha, hb, ao, bo, alen, blen) {
       const canDel = del !== EMPTY && byDeletion < alen;
       const canIns = ins !== EMPTY && byInsertion - k < blen;
       if (!canDel && !canIns) {
+        trace[off + j] = EMPTY;
         continue;
       }
       // make.fun's tie-break: the path further into the old text wins; on a
